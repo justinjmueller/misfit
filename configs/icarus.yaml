@@ -1,0 +1,115 @@
+# ICARUS data-quality configuration.
+#
+# Reproduces the variable list and acceptance windows of the original ICARUS
+# analysis. Sigma-based variables use the global mean +/- 3 sigma; the wire-bias
+# and cathode voltages use the fixed acceptance windows hardcoded in the original
+# make_profiles_byStream.cc. Required-component counts (96 TPC, 24 PMT) match
+# isRunTagged().
+detector: icarus
+source: pandora
+event_tree: data_validation_tree
+run_column: run
+pot_column: POT
+min_events: 100
+
+whitelist:
+  min_duration_s: 1800.0      # 30 minutes
+  require_physics: true
+  exclude_test_configs: true
+  required_components:
+    tpc: 96
+    pmt: 24
+
+variables:
+  - name: nSlicePerEvent
+    title: Average Number of Slices per Event
+    column: nslc
+  - name: nNeutrinoPure
+    title: Average Number of Beam Candidates per Event
+    column: n_beam_candidate
+  - name: nPFPPerEvent
+    title: Average Number of PFPs per Event
+    column: npfp_total
+  - name: nCCPerEvent
+    title: Average Number of Pandora Clear Cosmics per Event
+    column: n_clear_cosmic
+  - name: nTrkHitsPlane1
+    title: Average Number of Tracked Hits in Induction 1 per Event
+    column: n_trk_hits_plane0
+  - name: nTrkHitsPlane2
+    title: Average Number of Tracked Hits in Induction 2 per Event
+    column: n_trk_hits_plane1
+  - name: nTrkHitsPlane3
+    title: Average Number of Tracked Hits in Collection per Event
+    column: n_trk_hits_plane2
+  - name: nHitPerTrkPlane1
+    title: Average Number of Hits per Track in Induction 1
+    column: n_hit_per_trk_plane0
+  - name: nHitPerTrkPlane2
+    title: Average Number of Hits per Track in Induction 2
+    column: n_hit_per_trk_plane1
+  - name: nHitPerTrkPlane3
+    title: Average Number of Hits per Track in Collection
+    column: n_hit_per_trk_plane2
+  - name: FlashPE
+    title: Average PE per Optical Flash
+    column: flash_pe_mean
+  # --- Detector voltages: fixed acceptance windows ---
+  - name: cathodeV
+    title: Cathode Voltage (V)
+    column: cathode_v
+    strategy: window
+    window: [74959.0, 75311.0]
+  - name: EInd1V
+    title: East Induction 1 Voltage (V)
+    column: eind1_v
+    strategy: window
+    window: [-253.0, -247.0]
+  - name: EInd2V
+    title: East Induction 2 Voltage (V)
+    column: eind2_v
+    strategy: window
+    window: [-33.0, -27.0]
+  - name: ECollV
+    title: East Collection Voltage (V)
+    column: ecoll_v
+    strategy: window
+    window: [247.0, 253.0]
+  - name: WInd1V
+    title: West Induction 1 Voltage (V)
+    column: wind1_v
+    strategy: window
+    window: [-253.0, -247.0]
+  - name: WInd2V
+    title: West Induction 2 Voltage (V)
+    column: wind2_v
+    strategy: window
+    window: [-33.0, -27.0]
+  - name: WCollV
+    title: West Collection Voltage (V)
+    column: wcoll_v
+    strategy: window
+    window: [247.0, 253.0]
+
+metadata_source:
+  kind: sqlite
+  location: null               # supply icarus_metadata.db at run time
+  table: runinfo
+  time_format: icarus          # "Wed Jan 15 14:07:04 CST 2020" style strings
+  columns:
+    run: run_number
+    start: start_time
+    end: end_time
+    config: configuration
+    components:
+      tpc: tpc_components
+      pmt: pmt_components
+      crt: crt_components
+    voltages:
+      cathode: cathodehv
+      eind1: wbps_eind1
+      eind2: wbps_eind2
+      ecoll: wbps_ecoll
+      wind1: wbps_wind1
+      wind2: wbps_wind2
+      wcoll: wbps_wcoll

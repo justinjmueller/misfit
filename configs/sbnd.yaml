@@ -1,0 +1,72 @@
+# SBND data-quality configuration (Spring 25 Intime Cosmics).
+#
+# Variables follow the analysis note: Pandora-based generic reconstruction
+# quantities plus the SPINE interaction count. Column names refer to the flat
+# per-event ntuple produced by the C++ extraction stage. Voltage windows are
+# placeholders pending the SBND high-voltage operating points and must be
+# reviewed before use on real data.
+detector: sbnd
+source: pandora
+event_tree: data_validation_tree
+run_column: run
+pot_column: POT
+min_events: 100
+
+whitelist:
+  min_duration_s: 1200.0      # 20 minutes (note studies 20/30/60 min)
+  require_physics: true
+  exclude_test_configs: true
+  required_components: {}      # set TPC/PMT/CRT counts once known for SBND
+
+variables:
+  # --- Pandora / generic reconstruction ---
+  - name: nSlicePerEvent
+    title: Average Number of Slices per Event
+    column: nslc
+  - name: nPFPPerEvent
+    title: Average Number of PFPs per Event
+    column: npfp_total
+  - name: nClearCosmicPerEvent
+    title: Average Number of Pandora Clear Cosmics per Event
+    column: n_clear_cosmic
+  - name: nBeamCandidatePerEvent
+    title: Average Number of Beam Candidates per Event
+    column: n_beam_candidate
+  - name: nTrkHitsPlane0
+    title: Average Number of Tracked Hits in Induction 1 per Event
+    column: n_trk_hits_plane0
+  - name: nTrkHitsPlane1
+    title: Average Number of Tracked Hits in Induction 2 per Event
+    column: n_trk_hits_plane1
+  - name: nTrkHitsPlane2
+    title: Average Number of Tracked Hits in Collection per Event
+    column: n_trk_hits_plane2
+  - name: nHitPerTrkPlane0
+    title: Average Number of Hits per Track in Induction 1
+    column: n_hit_per_trk_plane0
+  - name: nHitPerTrkPlane1
+    title: Average Number of Hits per Track in Induction 2
+    column: n_hit_per_trk_plane1
+  - name: nHitPerTrkPlane2
+    title: Average Number of Hits per Track in Collection
+    column: n_hit_per_trk_plane2
+  - name: flashPE
+    title: Average PE per Optical Flash
+    column: flash_pe_mean
+  # --- SPINE ---
+  - name: nRecoInteractions
+    title: Average Number of Reconstructed SPINE Interactions per Event
+    column: nreco
+
+metadata_source:
+  kind: sqlite
+  location: null               # supply the SBND run-metadata database at run time
+  table: runinfo
+  time_format: unix            # adjust to "icarus" if times are stored as strings
+  columns:
+    run: run_number
+    start: start_time
+    end: end_time
+    config: configuration
+    components: {}             # set the SBND component-count columns once known
+    voltages: {}              # set the SBND voltage columns once known
