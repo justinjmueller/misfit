@@ -11,12 +11,17 @@
 // into a single, dependency-light reduction. Per-run aggregation, whitelisting,
 // flagging, and plotting all happen in Python.
 //
-// Build: see ../README.md (needs ROOT and sbnanaobj's StandardRecord dictionary).
+// Build: see ../README.md (needs ROOT and sbnanaobj >= v10_00_14).
 //
-// NOTE: CAF branch names evolve between productions. The accessors below target
-// the common StandardRecord layout; validate them against the schema of the
-// SBND Spring-25 CAFs before production use (in particular the SPINE branch
-// `ndlp`/`dlp` and the per-event POT location).
+// Accessor validation (verified against sbnanaobj v10_00_14 headers):
+//   sr.hdr.{run,subrun,evt,pot}     ✓  (pot is per-subrun; see POT note below)
+//   sr.nslc / sr.slc                ✓
+//   slc.reco.{npfp,pfp}             ✓  (SRSliceRecoBranch has pfp + npfp)
+//   slc.is_clear_cosmic             ✓
+//   slc.nuid.crlongtrkdiry          ✓  (SRNuID member)
+//   pfp.trk.{len,calo[3]}           ✓  (calo is SRTrackCalo[3], fixed C-array)
+//   sr.opflashes / flash.totalpe    ✓  (SROpFlash member)
+//   sr.ndlp                         ✓  (SPINE interaction count)
 
 #include <iostream>
 #include <limits>
@@ -80,9 +85,10 @@ EventMetrics reduce(const caf::StandardRecord& sr) {
       const bool track_like = pfp.trk.len > 0;
       if (!track_like) continue;
       ++n_tracks;
-      if (pfp.trk.calo.size() > 0) total_track_hits[0] += pfp.trk.calo[0].nhit;
-      if (pfp.trk.calo.size() > 1) total_track_hits[1] += pfp.trk.calo[1].nhit;
-      if (pfp.trk.calo.size() > 2) total_track_hits[2] += pfp.trk.calo[2].nhit;
+      // calo is SRTrackCalo calo[3] — a fixed C-array, always three planes.
+      total_track_hits[0] += pfp.trk.calo[0].nhit;
+      total_track_hits[1] += pfp.trk.calo[1].nhit;
+      total_track_hits[2] += pfp.trk.calo[2].nhit;
     }
   }
 
@@ -112,7 +118,8 @@ EventMetrics reduce(const caf::StandardRecord& sr) {
   return m;
 }
 
-int process_file(const std::string& in_path, TTree& out_tree, EventMetrics& m) {
+int process_file(const std::string& in_path, TTree& out_tree, EventMetrics& m,
+                 unsigned int& prev_run, unsigned int& prev_subrun) {
   std::unique_ptr<TFile> file(TFile::Open(in_path.c_str(), "READ"));
   if (!file || file->IsZombie()) {
     std::cerr << "ERROR: cannot open " << in_path << '\n';
@@ -122,6 +129,13 @@ int process_file(const std::string& in_path, TTree& out_tree, EventMetrics& m) {
   TTreeReaderValue<caf::StandardRecord> sr(reader, "rec");
   while (reader.Next()) {
     m = reduce(*sr);
+    // hdr.pot is the subrun-total POT — the same value for every event in a
+    // subrun. Zero it out for all but the first event per (run, subrun) so
+    // the Python aggregation (which sums this column) yields the correct total.
+    const bool new_subrun = (m.run != prev_run || m.subrun != prev_subrun);
+    if (!new_subrun) m.POT = 0.f;
+    prev_run = m.run;
+    prev_subrun = m.subrun;
     out_tree.Fill();
   }
   return 0;
@@ -141,9 +155,12 @@ int main(int argc, char** argv) {
     std::cerr << "ERROR: cannot create " << out_path << '\n';
     return 1;
   }
-  auto out_tree = std::make_unique<TTree>("data_validation_tree", "Flat per-event DQ tree");
+  // ROOT owns TTree objects via gDirectory (the current open file). Do NOT
+  // wrap in unique_ptr: Close() deletes it, and a second delete would segfault.
+  TTree* out_tree = new TTree("data_validation_tree", "Flat per-event DQ tree");
 
   EventMetrics m;
+  unsigned int prev_run = UINT_MAX, prev_subrun = UINT_MAX;
   out_tree->Branch("run", &m.run);
   out_tree->Branch("subrun", &m.subrun);
   out_tree->Branch("event", &m.event);
@@ -164,7 +181,7 @@ int main(int argc, char** argv) {
   int status = 0;
   for (int i = 2; i < argc; ++i) {
     std::cout << "Processing " << argv[i] << '\n';
-    status |= process_file(argv[i], *out_tree, m);
+    status |= process_file(argv[i], *out_tree, m, prev_run, prev_subrun);
   }
 
   out_file->Write();
