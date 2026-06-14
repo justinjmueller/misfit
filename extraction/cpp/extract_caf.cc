@@ -14,14 +14,17 @@
 // Build: see ../README.md (needs ROOT and sbnanaobj >= v10_00_14).
 //
 // Accessor validation (verified against sbnanaobj v10_00_14 headers):
-//   sr.hdr.{run,subrun,evt,pot}     ✓  (pot is per-subrun; see POT note below)
-//   sr.nslc / sr.slc                ✓
-//   slc.reco.{npfp,pfp}             ✓  (SRSliceRecoBranch has pfp + npfp)
-//   slc.is_clear_cosmic             ✓
-//   slc.nuid.crlongtrkdiry          ✓  (SRNuID member)
-//   pfp.trk.{len,calo[3]}           ✓  (calo is SRTrackCalo[3], fixed C-array)
-//   sr.opflashes / flash.totalpe    ✓  (SROpFlash member)
-//   sr.ndlp                         ✓  (SPINE interaction count)
+//   sr.hdr.{run,subrun,evt,pot}                    ✓  (pot is per-subrun; see POT note below)
+//   sr.nslc / sr.slc                               ✓
+//   slc.reco.{npfp,pfp}                            ✓  (SRSliceRecoBranch has pfp + npfp)
+//   slc.is_clear_cosmic                            ✓
+//   slc.nuid.crlongtrkdiry                         ✓  (SRNuID member)
+//   pfp.trk.{len,calo[3]}                          ✓  (calo is SRTrackCalo[3], fixed C-array)
+//   sr.opflashes / flash.totalpe                   ✓  (SROpFlash member)
+//   sr.ndlp / sr.dlp                               ✓  (SRInteractionDLP vector)
+//   dlp.{num_particles,num_primary_particles,size}  ✓  (size = voxel count, not particles)
+//   dlp.particles / particle.{pid_scores[6],       ✓  (pid_scores has 6 categories;
+//     primary_scores[2],size}                          primary_scores has 2; size = voxels)
 
 #include <iostream>
 #include <limits>
@@ -56,6 +59,20 @@ struct EventMetrics {
   double n_hit_per_trk_plane2 = 0.0;
   double flash_pe_mean = 0.0;
   int nreco = 0;  // SPINE reconstructed interactions (Pandora-slice analogue)
+  // --- DLP/SPINE detailed quantities ---
+  // Counts: summed across interactions within the event.
+  int dlp_n_particles = 0;
+  int dlp_n_primary_particles = 0;
+  // Means: averaged per interaction / per particle; NaN when denominator is 0.
+  double dlp_interaction_size_mean = 0.0;  // mean voxels per DLP interaction
+  double dlp_pid_score_mean_0 = 0.0;       // pid_scores[0]: photon
+  double dlp_pid_score_mean_1 = 0.0;       // pid_scores[1]: electron
+  double dlp_pid_score_mean_2 = 0.0;       // pid_scores[2]: muon
+  double dlp_pid_score_mean_3 = 0.0;       // pid_scores[3]: pion
+  double dlp_pid_score_mean_4 = 0.0;       // pid_scores[4]: proton
+  double dlp_primary_score_mean_0 = 0.0;   // primary_scores[0]: not-primary
+  double dlp_primary_score_mean_1 = 0.0;   // primary_scores[1]: primary
+  double dlp_particle_size_mean = 0.0;     // mean voxels per DLP particle
 };
 
 // Beam-candidate definition from the analysis note: a non-clear-cosmic slice
@@ -114,6 +131,56 @@ EventMetrics reduce(const caf::StandardRecord& sr) {
 
   // SPINE reconstructed interaction multiplicity (Pandora-slice analogue).
   m.nreco = static_cast<int>(sr.ndlp);
+
+  // --- DLP/SPINE detailed quantities ---
+  int64_t dlp_n_particles = 0;
+  int64_t dlp_n_primary_particles = 0;
+  int64_t dlp_interaction_size_sum = 0;
+  double  dlp_pid_sum[5] = {};
+  double  dlp_primary_sum[2] = {};
+  int64_t dlp_particle_size_sum = 0;
+  int64_t n_dlp_particles = 0;
+
+  for (const auto& interaction : sr.dlp) {
+    dlp_n_particles         += interaction.num_particles;
+    dlp_n_primary_particles += interaction.num_primary_particles;
+    dlp_interaction_size_sum += interaction.size;
+    for (const auto& particle : interaction.particles) {
+      for (int k = 0; k < 5; ++k) dlp_pid_sum[k] += particle.pid_scores[k];
+      dlp_primary_sum[0] += particle.primary_scores[0];
+      dlp_primary_sum[1] += particle.primary_scores[1];
+      dlp_particle_size_sum += particle.size;
+      ++n_dlp_particles;
+    }
+  }
+
+  m.dlp_n_particles         = static_cast<int>(dlp_n_particles);
+  m.dlp_n_primary_particles = static_cast<int>(dlp_n_primary_particles);
+
+  const int64_t n_dlp = static_cast<int64_t>(sr.dlp.size());
+  m.dlp_interaction_size_mean =
+      n_dlp > 0 ? static_cast<double>(dlp_interaction_size_sum) / n_dlp : nan;
+
+  if (n_dlp_particles > 0) {
+    const double np = static_cast<double>(n_dlp_particles);
+    m.dlp_pid_score_mean_0   = dlp_pid_sum[0] / np;
+    m.dlp_pid_score_mean_1   = dlp_pid_sum[1] / np;
+    m.dlp_pid_score_mean_2   = dlp_pid_sum[2] / np;
+    m.dlp_pid_score_mean_3   = dlp_pid_sum[3] / np;
+    m.dlp_pid_score_mean_4   = dlp_pid_sum[4] / np;
+    m.dlp_primary_score_mean_0 = dlp_primary_sum[0] / np;
+    m.dlp_primary_score_mean_1 = dlp_primary_sum[1] / np;
+    m.dlp_particle_size_mean = static_cast<double>(dlp_particle_size_sum) / np;
+  } else {
+    m.dlp_pid_score_mean_0   = nan;
+    m.dlp_pid_score_mean_1   = nan;
+    m.dlp_pid_score_mean_2   = nan;
+    m.dlp_pid_score_mean_3   = nan;
+    m.dlp_pid_score_mean_4   = nan;
+    m.dlp_primary_score_mean_0 = nan;
+    m.dlp_primary_score_mean_1 = nan;
+    m.dlp_particle_size_mean = nan;
+  }
 
   return m;
 }
@@ -177,6 +244,17 @@ int main(int argc, char** argv) {
   out_tree->Branch("n_hit_per_trk_plane2", &m.n_hit_per_trk_plane2);
   out_tree->Branch("flash_pe_mean", &m.flash_pe_mean);
   out_tree->Branch("nreco", &m.nreco);
+  out_tree->Branch("dlp_n_particles", &m.dlp_n_particles);
+  out_tree->Branch("dlp_n_primary_particles", &m.dlp_n_primary_particles);
+  out_tree->Branch("dlp_interaction_size_mean", &m.dlp_interaction_size_mean);
+  out_tree->Branch("dlp_pid_score_mean_0", &m.dlp_pid_score_mean_0);
+  out_tree->Branch("dlp_pid_score_mean_1", &m.dlp_pid_score_mean_1);
+  out_tree->Branch("dlp_pid_score_mean_2", &m.dlp_pid_score_mean_2);
+  out_tree->Branch("dlp_pid_score_mean_3", &m.dlp_pid_score_mean_3);
+  out_tree->Branch("dlp_pid_score_mean_4", &m.dlp_pid_score_mean_4);
+  out_tree->Branch("dlp_primary_score_mean_0", &m.dlp_primary_score_mean_0);
+  out_tree->Branch("dlp_primary_score_mean_1", &m.dlp_primary_score_mean_1);
+  out_tree->Branch("dlp_particle_size_mean", &m.dlp_particle_size_mean);
 
   int status = 0;
   for (int i = 2; i < argc; ++i) {

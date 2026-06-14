@@ -53,10 +53,43 @@ variables:
   - name: flashPE
     title: Average PE per Optical Flash
     column: flash_pe_mean
-  # --- SPINE ---
+  # --- SPINE / DLP ---
   - name: nRecoInteractions
     title: Average Number of Reconstructed SPINE Interactions per Event
     column: nreco
+  - name: dlpNParticles
+    title: Average Number of DLP Particles per Event
+    column: dlp_n_particles
+  - name: dlpNPrimaryParticles
+    title: Average Number of DLP Primary Particles per Event
+    column: dlp_n_primary_particles
+  - name: dlpInteractionSizeMean
+    title: Mean DLP Interaction Size (Voxels) per Event
+    column: dlp_interaction_size_mean
+  - name: dlpPidScorePhoton
+    title: Mean DLP PID Score — Photon
+    column: dlp_pid_score_mean_0
+  - name: dlpPidScoreElectron
+    title: Mean DLP PID Score — Electron
+    column: dlp_pid_score_mean_1
+  - name: dlpPidScoreMuon
+    title: Mean DLP PID Score — Muon
+    column: dlp_pid_score_mean_2
+  - name: dlpPidScorePion
+    title: Mean DLP PID Score — Pion
+    column: dlp_pid_score_mean_3
+  - name: dlpPidScoreProton
+    title: Mean DLP PID Score — Proton
+    column: dlp_pid_score_mean_4
+  - name: dlpPrimaryScoreBackground
+    title: Mean DLP Primary Score — Background (not-primary)
+    column: dlp_primary_score_mean_0
+  - name: dlpPrimaryScorePrimary
+    title: Mean DLP Primary Score — Primary
+    column: dlp_primary_score_mean_1
+  - name: dlpParticleSizeMean
+    title: Mean DLP Particle Size (Voxels) per Event
+    column: dlp_particle_size_mean
 
 metadata_source:
   kind: sqlite
