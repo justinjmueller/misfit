@@ -17,13 +17,31 @@ find_path(SBNANAOBJ_INCLUDE_DIR
 find_library(SBNANAOBJ_LIB
   NAMES sbnanaobj_StandardRecord
   HINTS $ENV{SBNANAOBJ_LIB} $ENV{SBNANAOBJ_DIR}/lib)
+find_library(SBNANAOBJ_PROXY_LIB
+  NAMES sbnanaobj_StandardRecordProxy
+  HINTS $ENV{SBNANAOBJ_LIB} $ENV{SBNANAOBJ_DIR}/lib)
 
-if(NOT SBNANAOBJ_INCLUDE_DIR OR NOT SBNANAOBJ_LIB)
+if(NOT SBNANAOBJ_INCLUDE_DIR OR NOT SBNANAOBJ_LIB OR NOT SBNANAOBJ_PROXY_LIB)
   message(FATAL_ERROR
     "sbnanaobj not found. Set up sbnanaobj (e.g. `setup sbnanaobj <version> -q <quals>`) "
     "or point SBNANAOBJ_INC / SBNANAOBJ_LIB at your build.")
 endif()
 
+# Flat-CAF support reads through caf::SRSpillProxy, whose headers live in the
+# separate srproxy product (a required dependency of sbnanaobj, normally
+# pulled in automatically by `setup sbnanaobj ...`). It ships no compiled
+# library of its own — only headers — so no extra find_library is needed.
+find_path(SRPROXY_INCLUDE_DIR
+  NAMES SRProxy/BasicTypesProxy.h
+  HINTS $ENV{SRPROXY_INC} $ENV{SRPROXY_DIR}/include)
+
+if(NOT SRPROXY_INCLUDE_DIR)
+  message(FATAL_ERROR
+    "srproxy not found. Set up srproxy (e.g. `setup srproxy <version> -q <quals>`) "
+    "or point SRPROXY_INC at your build.")
+endif()
+
 add_executable(extract_caf extract_caf.cc)
-target_include_directories(extract_caf PRIVATE ${SBNANAOBJ_INCLUDE_DIR})
-target_link_libraries(extract_caf PRIVATE ROOT::RIO ROOT::Tree ROOT::TreePlayer ${SBNANAOBJ_LIB})
+target_include_directories(extract_caf PRIVATE ${SBNANAOBJ_INCLUDE_DIR} ${SRPROXY_INCLUDE_DIR})
+target_link_libraries(extract_caf PRIVATE
+  ROOT::RIO ROOT::Tree ROOT::TreePlayer ${SBNANAOBJ_LIB} ${SBNANAOBJ_PROXY_LIB})

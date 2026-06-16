@@ -11,7 +11,7 @@
 // into a single, dependency-light reduction. Per-run aggregation, whitelisting,
 // flagging, and plotting all happen in Python.
 //
-// Build: see ../README.md (needs ROOT and sbnanaobj >= v10_00_14).
+// Build: see ../README.md (needs ROOT, sbnanaobj >= v10_00_14, and srproxy).
 //
 // Accessor validation (verified against sbnanaobj v10_00_14 headers):
 //   sr.hdr.{run,subrun,evt,pot}                    ✓  (pot is per-subrun; see POT note below)
@@ -25,6 +25,13 @@
 //   dlp.{num_particles,num_primary_particles,size}  ✓  (size = voxel count, not particles)
 //   dlp.particles / particle.{pid_scores[6],       ✓  (pid_scores has 6 categories;
 //     primary_scores[2],size}                          primary_scores has 2; size = voxels)
+//
+// Input format: accepts both nested CAFs (recTree has one branch "rec" holding
+// a full caf::StandardRecord) and flat CAFs (recTree has ~thousands of leaf
+// branches, no "rec" branch). Format is auto-detected per file via
+// caf::GetCAFType(); the flat path reads through caf::SRSpillProxy
+// (= caf::Proxy<caf::StandardRecord>), which exposes the same field names as
+// StandardRecord, so reduce() below is templated and shared by both paths.
 
 #include <iostream>
 #include <limits>
@@ -37,6 +44,7 @@
 #include "TTreeReaderValue.h"
 
 #include "sbnanaobj/StandardRecord/StandardRecord.h"
+#include "sbnanaobj/StandardRecord/Proxy/SRProxy.h"
 
 namespace {
 
@@ -79,8 +87,11 @@ struct EventMetrics {
 // whose longest track is close to horizontal (|crlongtrkdiry| small).
 constexpr float kBeamCandidateDirYCut = 0.1f;
 
-// Reduce one StandardRecord into the flat per-event metrics.
-EventMetrics reduce(const caf::StandardRecord& sr) {
+// Reduce one StandardRecord (nested or, via caf::SRSpillProxy, flat) into the
+// flat per-event metrics. Both record types expose identical field names, so
+// the same body compiles against either.
+template <typename Rec>
+EventMetrics reduce(const Rec& sr) {
   EventMetrics m;
   m.run = sr.hdr.run;
   m.subrun = sr.hdr.subrun;
@@ -185,6 +196,21 @@ EventMetrics reduce(const caf::StandardRecord& sr) {
   return m;
 }
 
+// Shared per-event bookkeeping for both the nested and flat read paths:
+// applies the POT-dedup rule, stores into the branch-bound slot, and fills.
+void record_event(EventMetrics computed, TTree& out_tree, EventMetrics& out_slot,
+                   unsigned int& prev_run, unsigned int& prev_subrun) {
+  // hdr.pot is the subrun-total POT — the same value for every event in a
+  // subrun. Zero it out for all but the first event per (run, subrun) so
+  // the Python aggregation (which sums this column) yields the correct total.
+  const bool new_subrun = (computed.run != prev_run || computed.subrun != prev_subrun);
+  if (!new_subrun) computed.POT = 0.f;
+  prev_run = computed.run;
+  prev_subrun = computed.subrun;
+  out_slot = computed;
+  out_tree.Fill();
+}
+
 int process_file(const std::string& in_path, TTree& out_tree, EventMetrics& m,
                  unsigned int& prev_run, unsigned int& prev_subrun) {
   std::unique_ptr<TFile> file(TFile::Open(in_path.c_str(), "READ"));
@@ -192,18 +218,39 @@ int process_file(const std::string& in_path, TTree& out_tree, EventMetrics& m,
     std::cerr << "ERROR: cannot open " << in_path << '\n';
     return 1;
   }
-  TTreeReader reader("recTree", file.get());
-  TTreeReaderValue<caf::StandardRecord> sr(reader, "rec");
-  while (reader.Next()) {
-    m = reduce(*sr);
-    // hdr.pot is the subrun-total POT — the same value for every event in a
-    // subrun. Zero it out for all but the first event per (run, subrun) so
-    // the Python aggregation (which sums this column) yields the correct total.
-    const bool new_subrun = (m.run != prev_run || m.subrun != prev_subrun);
-    if (!new_subrun) m.POT = 0.f;
-    prev_run = m.run;
-    prev_subrun = m.subrun;
-    out_tree.Fill();
+  auto* tree = static_cast<TTree*>(file->Get("recTree"));
+  if (!tree) {
+    std::cerr << "ERROR: no recTree in " << in_path << '\n';
+    return 1;
+  }
+
+  if (caf::GetCAFType(tree) == caf::kFlat) {
+    // The 2-arg ctor binds base/offset to caf::kDummyBase (0) / 0 — the
+    // correct, constant subindex for a top-level record (each TTree row
+    // holds exactly one StandardRecord, so there is no enclosing array to
+    // index into). Do NOT pass a per-event counter as base: base+offset is a
+    // subindex *within the current row's leaf data* (used internally for
+    // nested vector/array elements), not a stand-in for the row number — the
+    // row is selected entirely by LoadTree()/GetReadEntry() below. Binding a
+    // growing per-event value as base caused increasingly out-of-bounds leaf
+    // reads and a segfault on real production files.
+    caf::SRSpillProxy proxy(tree, "rec");
+    const long n_entries = tree->GetEntries();
+    for (long i = 0; i < n_entries; ++i) {
+      // LoadTree (not GetEntry!) — it only repositions the read cursor
+      // (updates GetReadEntry(), which is all the proxy's cache-invalidation
+      // check needs). GetEntry eagerly reads every active branch into ROOT's
+      // own buffers, which collides with SRSpillProxy's own per-leaf
+      // TBranch::GetEntry() calls on the same jagged-array branches.
+      tree->LoadTree(i);
+      record_event(reduce(proxy), out_tree, m, prev_run, prev_subrun);
+    }
+  } else {
+    TTreeReader reader(tree);
+    TTreeReaderValue<caf::StandardRecord> sr(reader, "rec");
+    while (reader.Next()) {
+      record_event(reduce(*sr), out_tree, m, prev_run, prev_subrun);
+    }
   }
   return 0;
 }
