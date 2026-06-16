@@ -14,6 +14,12 @@ from pathlib import Path
 import pandas as pd
 import uproot
 
+try:
+    import pyarrow  # noqa: F401
+    _PARQUET_AVAILABLE = True
+except ImportError:
+    _PARQUET_AVAILABLE = False
+
 __all__ = ["read_event_table", "read_parquet_event_table", "read_root_event_table"]
 
 
@@ -106,6 +112,10 @@ def read_parquet_event_table(
     KeyError
         If a required column is missing.
     """
+    if not _PARQUET_AVAILABLE:
+        raise ImportError(
+            "pyarrow is required for Parquet support: pip install 'sbn-data-quality[parquet]'"
+        )
     column_list = list(columns) if columns is not None else None
     frame = pd.read_parquet(path, columns=column_list)
     _check_required(frame, required_columns)

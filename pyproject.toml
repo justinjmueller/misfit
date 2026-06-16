@@ -7,7 +7,7 @@ name = "sbn-data-quality"
 version = "0.1.0"
 description = "Consolidated run-level data-quality analysis for SBND and ICARUS (Pandora and SPINE)."
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.9"
 license = { text = "MIT" }
 authors = [{ name = "SBN Data Quality" }]
 dependencies = [
@@ -18,10 +18,10 @@ dependencies = [
     "matplotlib>=3.8",
     "uproot>=5.3",
     "awkward>=2.6",
-    "pyarrow>=15.0",
 ]
 
 [project.optional-dependencies]
+parquet = ["pyarrow>=15.0"]
 db = ["sqlalchemy>=2.0", "psycopg2-binary>=2.9"]
 dev = [
     "ruff>=0.4",
@@ -40,7 +40,7 @@ packages = ["src/sbn_data_quality"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py311"
+target-version = "py39"
 src = ["src", "tests"]
 
 [tool.ruff.lint]
@@ -66,7 +66,7 @@ convention = "numpy"
 "tests/*" = ["D100", "D101", "D102", "D103", "D104", "ANN"]
 
 [tool.mypy]
-python_version = "3.11"
+python_version = "3.9"
 strict = true
 warn_unused_ignores = true
 files = ["src", "tests"]

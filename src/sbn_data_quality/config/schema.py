@@ -9,6 +9,8 @@ package is detector-agnostic.
 
 from __future__ import annotations
 
+from typing import Optional, Tuple
+
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from sbn_data_quality.flagging.core import FlagStrategy, VariableSpec
@@ -49,7 +51,7 @@ class VariableConfig(BaseModel):
     column: str
     strategy: FlagStrategy = FlagStrategy.SIGMA
     n_sigma: float = Field(default=3.0, gt=0.0)
-    window: tuple[float, float] | None = None
+    window: Optional[Tuple[float, float]] = None
 
     @model_validator(mode="after")
     def _check_window(self) -> VariableConfig:
@@ -137,9 +139,9 @@ class ColumnMapConfig(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     run: str = "run_number"
-    start: str | None = "start_time"
-    end: str | None = "end_time"
-    config: str | None = "configuration"
+    start: Optional[str] = "start_time"
+    end: Optional[str] = "end_time"
+    config: Optional[str] = "configuration"
     components: dict[str, str] = Field(default_factory=dict)
     voltages: dict[str, str] = Field(default_factory=dict)
 
@@ -167,7 +169,7 @@ class MetadataSourceConfig(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     kind: str
-    location: str | None = None
+    location: Optional[str] = None
     table: str = "runinfo"
     time_format: str = "unix"
     columns: ColumnMapConfig = Field(default_factory=ColumnMapConfig)
@@ -225,7 +227,7 @@ class DetectorConfig(BaseModel):
     min_events: int = Field(default=100, ge=0)
     variables: list[VariableConfig] = Field(min_length=1)
     whitelist: WhitelistConfig
-    metadata_source: MetadataSourceConfig | None = None
+    metadata_source: Optional[MetadataSourceConfig] = None
 
     @model_validator(mode="after")
     def _check_unique_names(self) -> DetectorConfig:

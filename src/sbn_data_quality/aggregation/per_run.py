@@ -17,7 +17,7 @@ import pandas as pd
 __all__ = ["RunMetrics", "aggregate_per_run"]
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class RunMetrics:
     """Per-run aggregated metrics.
 
@@ -67,7 +67,7 @@ class RunMetrics:
         """Return the per-run event counts as a run-to-count mapping."""
         runs = self.table.index.to_numpy()
         counts = self.table["n_events"].to_numpy()
-        return {int(run): int(count) for run, count in zip(runs, counts, strict=True)}
+        return {int(run): int(count) for run, count in zip(runs, counts)}
 
     @property
     def pot(self) -> dict[int, float]:
@@ -91,7 +91,7 @@ class RunMetrics:
         """
         runs = self.table.index.to_numpy()
         values = self.table[column].to_numpy()
-        return {int(run): float(value) for run, value in zip(runs, values, strict=True)}
+        return {int(run): float(value) for run, value in zip(runs, values)}
 
 
 def aggregate_per_run(

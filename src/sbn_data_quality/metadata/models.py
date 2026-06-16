@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 __all__ = ["RunMetadata"]
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class RunMetadata:
     """Run-level metadata needed to decide whether a run is whitelisted.
 

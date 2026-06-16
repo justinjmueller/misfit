@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
-from enum import StrEnum
+from enum import Enum
 
 from sbn_data_quality.flagging.statistics import (
     GlobalStatistics,
@@ -27,7 +27,7 @@ __all__ = [
 ]
 
 
-class FlagStrategy(StrEnum):
+class FlagStrategy(str, Enum):
     """How a variable's outliers are identified.
 
     Attributes
@@ -42,7 +42,7 @@ class FlagStrategy(StrEnum):
     WINDOW = "window"
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class VariableSpec:
     """Specification of how a single variable is flagged.
 
@@ -84,7 +84,7 @@ class VariableSpec:
             )
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class VariableFlagResult:
     """Outcome of evaluating one variable across runs.
 

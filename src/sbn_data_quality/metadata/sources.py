@@ -14,7 +14,7 @@ import sqlite3
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Protocol, SupportsFloat, SupportsInt, cast, runtime_checkable
+from typing import Any, Optional, Protocol, SupportsFloat, SupportsInt, cast, runtime_checkable
 
 import pandas as pd
 
@@ -30,10 +30,10 @@ __all__ = [
     "row_to_metadata",
 ]
 
-TimeParser = Callable[[object], int | None]
+TimeParser = Callable[[object], Optional[int]]
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class ColumnMap:
     """Mapping from logical run-metadata fields to physical column names.
 
@@ -175,7 +175,7 @@ def _rows_to_metadata(
     return result
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class CsvRunMetadataSource:
     """Run metadata read from a CSV file.
 
@@ -205,7 +205,7 @@ class CsvRunMetadataSource:
         return _rows_to_metadata(rows, self.column_map, self.time_parser)
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class SqliteRunMetadataSource:
     """Run metadata read from a SQLite database.
 
@@ -239,7 +239,7 @@ class SqliteRunMetadataSource:
         return _rows_to_metadata(rows, self.column_map, self.time_parser)
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class PostgresRunMetadataSource:
     """Run metadata read from a PostgreSQL database.
 

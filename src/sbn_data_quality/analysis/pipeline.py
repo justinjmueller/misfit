@@ -23,7 +23,7 @@ from sbn_data_quality.metadata.whitelist import build_whitelist
 __all__ = ["AnalysisResult", "run_analysis"]
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class AnalysisResult:
     """The complete outcome of a data-quality analysis.
 

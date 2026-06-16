@@ -17,7 +17,7 @@ from sbn_data_quality.metadata.models import RunMetadata
 __all__ = ["WhitelistDecision", "build_whitelist", "evaluate_run"]
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class WhitelistDecision:
     """The outcome of evaluating one run against the whitelist criteria.
 
